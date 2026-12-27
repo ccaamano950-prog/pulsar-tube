@@ -7,7 +7,7 @@
 <title>Pulsar Tube</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap">
 <style>
-/* Layout: barra superior, filtros, cuadrícula; reproductor sobre la cuadrícula */
+/* ===== COLORES Y DISEÑO GENERAL ===== */
 :root{--bg:#0d0d12;--card:#1b1b23;--fg:#f2f1f8;--mute:#a19fb2;--line:#2e2d3a;--acc:#8b4dff;--on:#fff;--chip:#f2f1f8;--chipfg:#121218;color-scheme:dark}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f6f5fa;--card:#fff;--fg:#17151f;--mute:#5d5a6e;--line:#dedbea;--acc:#6d28d9;--on:#fff;--chip:#17151f;--chipfg:#fff;color-scheme:light}}
 :root[data-theme="light"]{--bg:#f6f5fa;--card:#fff;--fg:#17151f;--mute:#5d5a6e;--line:#dedbea;--acc:#6d28d9;--on:#fff;--chip:#17151f;--chipfg:#fff;color-scheme:light}
@@ -31,11 +31,13 @@ input{width:100%;min-width:0}
 .th{aspect-ratio:16/9;width:100%;border-radius:10px;background:#05060f;overflow:hidden;display:block}
 .th>*{width:100%;height:100%;object-fit:cover;display:block}
 .v strong{overflow-wrap:anywhere}small{color:var(--mute)}
+/* ===== REPRODUCTOR ===== */
 #screen{aspect-ratio:16/9;background:#05060f;border-radius:10px;overflow:hidden;max-width:100%}
 #screen>*{width:100%;height:100%;display:block}
 .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 p{margin:0;overflow-wrap:anywhere}
 body{padding-bottom:90px}
+/* ===== BARRA DE SECCIONES ===== */
 nav{position:fixed;inset:auto 0 0 0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));z-index:5}
 nav button{flex:1;min-width:0;border:0;background:none;font-size:10px;padding:8px 0;overflow:hidden}
 .chips{display:flex;gap:8px;overflow-x:auto}.chips button{flex:none;padding:6px 12px}
@@ -62,6 +64,7 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:2px;color:v
 nav button[aria-pressed="true"]{color:var(--acc)}
 nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #shorts h2{margin-bottom:8px}#shorts .row2{display:flex;gap:10px;overflow-x:auto}#shorts .v{flex:none;width:120px}#shorts .th{aspect-ratio:9/16}
+/* ===== PANTALLAS GRANDES ===== */
 @media (min-width:760px){
 body{padding-left:112px;padding-bottom:40px}main{max-width:1200px}
 nav{inset:0 auto 0 0;width:92px;flex-direction:column;justify-content:flex-start;gap:6px;border-top:0;border-right:1px solid var(--line);padding:calc(70px + env(safe-area-inset-top,0px)) 6px 8px}
@@ -73,12 +76,30 @@ header{display:grid;grid-template-columns:auto 1fr auto}
 </head>
 <body>
 <main>
+<!-- ===== ENCABEZADO ===== -->
 <header>
  <h1><svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ig" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff3b30"/><stop offset="1" stop-color="#c4001a"/></linearGradient></defs><path d="M32 32L45 2l9 5zM32 32L19 62l-9-5z" fill="#000" stroke="#fff" stroke-width="1.5"/><circle cx="32" cy="32" r="19" fill="url(#ig)"/><ellipse cx="32" cy="32" rx="29" ry="12" transform="rotate(27 32 32)" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="66 60" stroke-dashoffset="4" stroke-linecap="round"/><path d="M27 23.5L41 31 27 38.5z" fill="#fff"/><ellipse cx="32" cy="32" rx="29" ry="12" transform="rotate(27 32 32)" fill="none" stroke="#000" stroke-width="3.5" stroke-dasharray="66 60" stroke-dashoffset="4" stroke-linecap="round"/></svg>Pulsar <b>Tube</b></h1>
- <div class="row"><button id="mine">Mi canal</button><button class="p" id="open">Subir video</button></div>
+ <div class="row"><button id="account">Entrar</button><button id="mine">Mi canal</button><button class="p" id="open">Subir video</button></div>
 </header>
+<!-- ===== CONTRASEÑA: entrar como creador ===== -->
+<form id="login" class="box col" hidden>
+ <h2>Acceso del creador</h2>
+ <input id="email" type="email" placeholder="Correo" autocomplete="username" required aria-label="Correo">
+ <input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password" required aria-label="Contraseña">
+ <div class="row"><button class="p">Entrar</button><button type="button" id="lcancel">Cancelar</button></div>
+ <!-- ===== OLVIDÉ MI CONTRASEÑA ===== -->
+ <button type="button" id="forgot">Olvidé mi contraseña</button>
+</form>
+<!-- ===== CONTRASEÑA NUEVA (se abre desde el enlace del correo) ===== -->
+<form id="newpass" class="box col" hidden>
+ <h2>Crea tu contraseña nueva</h2>
+ <input id="pass2" type="password" placeholder="Contraseña nueva (mínimo 8)" minlength="8" autocomplete="new-password" required aria-label="Contraseña nueva">
+ <button class="p">Guardar contraseña</button>
+</form>
+<!-- ===== BUSCADOR Y CATEGORÍAS ===== -->
 <input id="q" type="search" placeholder="Buscar videos o canales" aria-label="Buscar">
 <div class="chips" id="chips"></div>
+<!-- ===== SUBIR VIDEO ===== -->
 <form id="up" class="box col" hidden>
  <h2>Subir video</h2>
  <input id="file" type="file" accept="video/mp4,video/webm" required aria-label="Archivo de video">
@@ -87,14 +108,16 @@ header{display:grid;grid-template-columns:auto 1fr auto}
  <input id="desc" placeholder="Descripción (opcional)" maxlength="500" aria-label="Descripción">
  <select id="cat" aria-label="Categoría"><option>Música</option><option>Juegos</option><option>Deportes</option><option>Noticias</option><option>Películas</option><option>Comedia</option><option>Educación</option><option>Tecnología</option><option>Cocina</option><option>Viajes</option><option>Belleza</option><option>Autos</option><option>Mascotas</option><option>Infantil</option><option>Podcasts</option><option selected>Otros</option></select>
  <label><input type="checkbox" id="short" style="width:auto"> Es un Short (video vertical)</label>
- <small>MP4 o WebM, máximo 32 MB.</small>
+ <label><input type="checkbox" id="rights" style="width:auto" required> Declaro que tengo los derechos de este video</label>
+ <small>MP4 o WebM, máximo 32 MB. Se revisan las imágenes antes de publicar.</small>
  <div class="row"><button class="p" id="send">Publicar</button><button type="button" id="cancel">Cancelar</button></div>
 </form>
 <p id="msg" role="status"></p>
+<!-- ===== REPRODUCTOR, REACCIONES Y COMENTARIOS ===== -->
 <section id="watch" class="col" hidden>
  <div id="player"><div id="screen"></div><div class="row"><button id="big">Agrandar</button><button id="mini">Achicar</button><button id="mx" hidden>Cerrar</button></div></div>
  <h2 id="wt"></h2><small id="wv"></small><div class="row"><button id="wc"></button><small id="ws"></small></div><p id="wd"></p>
- <div class="row"><button id="like" aria-pressed="false" aria-label="Me gusta">👍</button><button id="dislike" aria-pressed="false" aria-label="No me gusta">👎</button><button id="heart" aria-pressed="false" aria-label="Me encanta">❤️</button><button id="sub" aria-pressed="false">Suscribirse</button><button id="save" aria-pressed="false">Guardar</button><button id="share">Compartir</button><button id="del">Eliminar</button><button id="close">Cerrar</button></div>
+ <div class="row"><button id="like" aria-pressed="false" aria-label="Me gusta">👍</button><button id="dislike" aria-pressed="false" aria-label="No me gusta">👎</button><button id="heart" aria-pressed="false" aria-label="Me encanta">❤️</button><button id="sub" aria-pressed="false">Suscribirse</button><button id="save" aria-pressed="false">Guardar</button><button id="share">Compartir</button><button id="approve" class="p" hidden>Publicar</button><button id="del">Eliminar</button><button id="close">Cerrar</button></div>
  <input id="link" readonly hidden aria-label="Enlace del video">
  <div class="box col" id="cbox">
   <strong id="cn">Comentarios</strong>
@@ -102,17 +125,21 @@ header{display:grid;grid-template-columns:auto 1fr auto}
   <div id="cl" class="col"></div>
  </div>
 </section>
+<!-- ===== CANAL Y LISTA DE VIDEOS ===== -->
 <div id="heading" class="col" hidden></div>
 <div id="metrics" class="col" hidden></div>
 <div class="grid" id="grid"></div>
 <div id="shorts" hidden></div>
 </main>
+<!-- ===== SECCIONES ===== -->
 <nav aria-label="Secciones"><button data-t="all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Inicio</button><button data-t="shorts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Shorts</button><button data-t="subs"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M7 4h10M10 12l5 2.5-5 2.5z"/></svg>Suscripciones</button><button data-t="hist"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Historial</button><button data-t="fav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Guardados</button></nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+// ===== DATOS DE LA PÁGINA =====
 const $=id=>document.getElementById(id);
 const art=(a,b)=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><circle cx="160" cy="90" r="28" fill="#0006"/><path d="M151 75l26 15-26 15z" fill="#fff"/></svg>`);
 const demos=[["Cómo empezar en la producción musical","Música","#4c1d95","#db2777",394],["Partida en vivo","Juegos","#1e1b4b","#7c3aed",393],["El futuro de la tecnología","Tecnología","#0f172a","#2563eb",576],["Recorrido por la ciudad","Viajes","#7c2d12","#6d28d9",159],["Cena en 15 minutos","Cocina","#14532d","#7c3aed",217],["Luces de neón","Música","#581c87","#0891b2",40,1],["Truco rápido","Juegos","#312e81","#be185d",25,1],["Paseo en bici","Deportes","#713f12","#4338ca",32,1]].map(([title,cat,a,b,dur,short],i)=>({id:"demo"+i,demo:true,title,cat,dur,short:!!short,channel:"Ejemplo",thumb:art(a,b)}));
-let db=null,assets=null,uid=null,videos=[],comments=[],saved=[],subs=[],history=[],likes=[],votes=[],hearts=[],creact=[],views=[],followers=[],current=null,tab="all",cat="Todo",channelName="",ctab="videos",lastDur=0,raf=0;
+let uid=null,videos=[],comments=[],saved=[],subs=[],history=[],likes=[],votes=[],hearts=[],creact=[],views=[],followers=[],current=null,tab="all",cat="Todo",channelName="",ctab="videos",lastDur=0,raf=0;
 
 const el=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e};
 const list=()=>videos.length?videos:demos;
@@ -141,12 +168,12 @@ function ago(t){
 }
 function clock(sec){const t=Math.round(sec),h=Math.floor(t/3600),m=Math.floor(t/60)%60,x=String(t%60).padStart(2,"0");return h?h+":"+String(m).padStart(2,"0")+":"+x:m+":"+x}
 const views_=v=>count(views,v.id)+(count(views,v.id)===1?" vista":" vistas");
+// ===== SUSCRIPCIONES Y CANAL =====
 function follow(c){
  const was=subs.includes(c);
  subs=was?subs.filter(x=>x!==c):[...subs,c];persist();
- if(!db||!uid)followers=was?followers.filter(f=>f.channel!==c):[...followers,{channel:c,by:me()}];
+ followers=was?followers.filter(f=>f.channel!==c):[...followers,{channel:c,by:me()}];
  renderStats();renderGrid();
- if(db&&uid){const d=db.doc("followers/"+key(c)+"_"+uid);(was?d.delete():d.set({channel:c,by:uid})).catch(()=>say("No se pudo actualizar la suscripción."))}
 }
 function renderChannel(){
  $("heading").hidden=tab!=="channel";
@@ -161,6 +188,7 @@ function renderChannel(){
  btn("Shorts",ctab==="shorts",()=>{ctab="shorts";renderGrid()});
  $("heading").replaceChildren(ban,head,bar);
 }
+// ===== LISTA DE VIDEOS =====
 function renderGrid(){
  const q=$("q").value.trim().toLowerCase();
  let items=list().filter(v=>(v.title+" "+v.channel).toLowerCase().includes(q));
@@ -186,6 +214,7 @@ function renderGrid(){
   const meta=el("span"),text=el("span");meta.className="meta";
   text.append(el("strong",v.title),el("small",v.demo?"Video de ejemplo":v.channel+" · "+views_(v)+" · "+ago(v.at)));
   if(v.cat&&!v.short){const g=el("span",v.cat);g.className="tag";th.append(g)}
+  if(v.estado==="revision")text.append(el("small","⏳ En revisión: "+(v.motivo||"")));
   if(tab==="mine")text.append(el("small",info(v)));
   meta.append(avatar(v.channel),text);b.append(th,meta);
   b.onclick=()=>v.demo?say("Es un video de ejemplo. Sube el tuyo con «Subir video»."):play(v);return b;
@@ -198,7 +227,8 @@ function renderGrid(){
  if(!items.length&&tab!=="mine")$("grid").append(el("p",empty[tab]||"Aún no hay videos. Toca Subir video para publicar el primero."));
 }
 const me=()=>uid||"local";
-function persist(){if(db&&uid)db.doc("data/users/"+uid+"/saved").set({ids:saved,subs,history}).catch(()=>say("No se pudo guardar de forma permanente."))}
+// Guardados, suscripciones e historial: por ahora solo duran mientras la página está abierta.
+function persist(){}
 const fans=c=>followers.filter(f=>f.channel===c).length;
 const subText=c=>fans(c)+(fans(c)===1?" suscriptor":" suscriptores");
 const key=c=>{let h=5381;for(const ch of c)h=(Math.imul(h,33)^ch.codePointAt(0))>>>0;return h.toString(36)};
@@ -214,12 +244,13 @@ function renderStats(){
  $("heart").setAttribute("aria-pressed",hearts.some(h=>h.video===current.id&&h.by===me()));
  $("sub").setAttribute("aria-pressed",followed);$("sub").textContent=followed?"Suscrito":"Suscribirse";
 }
+// ===== REPRODUCTOR =====
 function play(v){
  current=v;cancelAnimationFrame(raf);
  size("");$("link").hidden=true;$("watch").hidden=false;$("wt").textContent=v.title;$("wc").textContent=v.channel;$("wd").textContent=v.desc||"";
  history=[v.id,...history.filter(x=>x!==v.id)].slice(0,50);persist();
- if(!v.demo&&db&&uid&&!views.some(x=>x.video===v.id&&x.by===uid))db.doc("views/"+v.id+"_"+uid).set({video:v.id,by:uid}).catch(()=>{});
  $("del").hidden=v.by!==me();$("del").textContent="Eliminar";
+ $("approve").hidden=!(v.by===me()&&v.estado==="revision");
  const m=el("video");m.src=v.url;m.controls=true;m.loop=!!v.short;m.style.objectFit="contain";m.playsInline=true;$("screen").replaceChildren(m);m.play().catch(()=>{}); renderSave();renderStats();renderComments();$("watch").scrollIntoView({behavior:"smooth"});
 }
 function close(){current=null;cancelAnimationFrame(raf);$("screen").replaceChildren();$("watch").hidden=true}
@@ -238,7 +269,7 @@ $("mine").onclick=()=>{tab="mine";if(current)size("mini");renderGrid();window.sc
 $("wc").onclick=()=>{channelName=current.channel;tab="channel";ctab=current.short?"shorts":"videos";size("mini");renderGrid()};
 $("sub").onclick=()=>follow(current.channel);
 $("share").onclick=async()=>{
- if(current.local)return say("Este video es solo una vista previa y no se puede compartir.");
+ if(current.estado==="revision")return say("Este video está en revisión y todavía no se puede compartir.");
  const url=location.href.split("#")[0]+"#v-"+current.id;
  $("link").value=url;$("link").hidden=false;
  try{await navigator.clipboard.writeText(url);say("Enlace copiado.")}catch(e){$("link").select();say("Mantén presionado el enlace para copiarlo.")}
@@ -248,12 +279,10 @@ $("big").onclick=()=>size($("watch").classList.contains("big")||$("watch").class
 $("mini").onclick=()=>size("mini");
 const derive=()=>likes=votes.filter(v=>!v.down);
 function refresh(){derive();renderMetrics();renderStats();renderGrid();renderComments()}
+// ===== REACCIONES Y COMENTARIOS (todavía no se guardan) =====
 async function react(coll,arr,match,data,same){
- const old=arr.find(match),off=old&&same(old),id=(data.video||data.c)+"_"+me();
- try{
-  if(db&&uid&&!(current&&current.local)){const d=db.doc(coll+"/"+id);off?await d.delete():await d.set(data)}
-  else{const i=arr.indexOf(old);if(i>=0)arr.splice(i,1);if(!off)arr.push(data);refresh()}
- }catch(e){say("No tienes permiso para reaccionar aquí.")}
+ const old=arr.find(match),off=old&&same(old);
+ const i=arr.indexOf(old);if(i>=0)arr.splice(i,1);if(!off)arr.push(data);refresh();
 }
 function vote(down){const v=current.id;react("likes",votes,x=>x.video===v&&x.by===me(),{video:v,by:me(),down},x=>!!x.down===down)}
 $("like").onclick=()=>vote(false);$("dislike").onclick=()=>vote(true);
@@ -266,80 +295,125 @@ function commentRow(c){
  const set=down=>react("creact",creact,x=>x.c===c.id&&x.by===me(),{c:c.id,by:me(),down},x=>!!x.down===down);
  btn("👍 "+creact.filter(x=>x.c===c.id&&!x.down).length,mine&&!mine.down,()=>set(false));
  btn("👎 "+creact.filter(x=>x.c===c.id&&x.down).length,mine&&mine.down,()=>set(true));
- if(current.by===me())btn(c.heart?"❤️ Quitar":"🤍 Corazón",c.heart,async()=>{
-  try{if(db&&uid&&!current.local)await db.doc("comments/"+c.id).update({heart:!c.heart});else{c.heart=!c.heart;renderComments()}}catch(e){say("No se pudo poner el corazón.")}
- });
+ if(current.by===me())btn(c.heart?"❤️ Quitar":"🤍 Corazón",c.heart,()=>{c.heart=!c.heart;renderComments()});
  else if(c.heart)bar.append(el("small","❤️ del creador"));
  row.append(el("p",c.text),bar);return row;
 }
 $("close").onclick=$("mx").onclick=close;
-$("open").onclick=()=>{$("up").hidden=false;$("title").focus()};
 $("cancel").onclick=()=>$("up").hidden=true;
 $("save").onclick=()=>{
  const id=current.id;
  saved=saved.includes(id)?saved.filter(x=>x!==id):[...saved,id];renderSave();renderGrid();persist();
 };
-$("cf").onsubmit=async e=>{
+$("cf").onsubmit=e=>{
  e.preventDefault();
- const c={video:current.id,text:$("ct").value.trim(),at:Date.now()};if(!c.text)return;
- try{
-  if(db)await db.doc("comments/"+crypto.randomUUID()).set(c);else{c.id=crypto.randomUUID();comments.push(c);renderComments();renderGrid()}
-  $("ct").value="";
- }catch(err){say("No tienes permiso para comentar aquí.")}
+ const c={id:crypto.randomUUID(),video:current.id,text:$("ct").value.trim(),at:Date.now()};if(!c.text)return;
+ comments.push(c);$("ct").value="";renderComments();renderGrid();
+};
+// ===== APROBAR Y ELIMINAR =====
+$("approve").onclick=async()=>{
+ try{await api("aprobar",JSON.stringify({id:current.id}));current.estado="publicado";$("approve").hidden=true;say("Video publicado.");await load()}
+ catch(e){say("No se pudo publicar: "+e.message)}
 };
 $("del").onclick=async()=>{
  if(current.by!==me())return;
  if($("del").textContent==="Eliminar"){$("del").textContent="Toca otra vez para eliminar";return}
- const v=current;
- try{
-  if(db&&!v.local){await db.doc("videos/"+v.id).delete();for(const a of[v.asset,v.thumbAsset])if(a&&assets)await assets.delete(a)}
-  videos=videos.filter(x=>x.id!==v.id);close();renderGrid();
- }catch(e){say("No se pudo eliminar el video.")}
+ try{await api("borrar",JSON.stringify({id:current.id}));close();await load()}
+ catch(e){say("No se pudo eliminar el video: "+e.message)}
 };
-function thumbOf(url){return new Promise(res=>{
- const m=document.createElement("video");m.muted=true;m.playsInline=true;m.preload="auto";
- const done=b=>res(b),timer=setTimeout(()=>done(null),5000);
- m.onloadeddata=()=>{lastDur=isFinite(m.duration)?m.duration:0;m.currentTime=Math.min(1,(m.duration||2)/2)};
- m.onseeked=()=>{const c=document.createElement("canvas");c.width=480;c.height=270;c.getContext("2d").drawImage(m,0,0,480,270);c.toBlob(b=>{clearTimeout(timer);done(b)},"image/jpeg",.8)};
- m.src=url;m.load();
+// ===== IMÁGENES DEL VIDEO (miniatura y revisión de derechos) =====
+function frames(url){return new Promise(res=>{
+ const m=document.createElement("video"),out=[];m.muted=true;m.playsInline=true;m.preload="auto";
+ const points=[.1,.25,.4,.55,.7,.9];let i=0;
+ const done=()=>{clearTimeout(timer);res(out)},timer=setTimeout(done,20000);
+ m.onloadeddata=()=>{lastDur=isFinite(m.duration)?m.duration:0;if(!lastDur)return done();m.currentTime=lastDur*points[0]};
+ m.onseeked=()=>{
+  const c=document.createElement("canvas"),w=Math.min(512,m.videoWidth||512);c.width=w;c.height=Math.round(w*(m.videoHeight||9)/(m.videoWidth||16));
+  c.getContext("2d").drawImage(m,0,0,c.width,c.height);
+  c.toBlob(b=>{if(b)out.push(b);if(++i<points.length)m.currentTime=lastDur*points[i];else done()},"image/jpeg",.7);
+ };
+ m.onerror=done;m.src=url;m.load();
 })}
+
+// ===== CONEXIÓN CON SUPABASE (esta clave es pública; las secretas no van aquí) =====
+const URL_SB="https://kecbiwiuamgicpzsnizl.supabase.co",KEY_SB="sb_publishable_PT9wprAXdWwJNmiT4bg2nA_bqxmI-Ro";
+const sb=window.supabase?.createClient(URL_SB,KEY_SB);
+let session=null;
+async function api(accion,body){
+ const headers={apikey:KEY_SB};
+ if(session)headers.Authorization="Bearer "+session.access_token;
+ if(typeof body==="string")headers["Content-Type"]="application/json";
+ const r=await fetch(URL_SB+"/functions/v1/videos?a="+accion,{method:body?"POST":"GET",headers,body});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(data.error||"Error "+r.status);
+ return data;
+}
+async function load(){
+ try{
+  videos=(await api("lista")).map(v=>({...v,by:v.mio?me():""}));renderGrid();
+  const v=videos.find(x=>x.id===fromLink);if(v){fromLink="";play(v)}
+ }catch(e){say("No se pudieron cargar los videos.")}
+}
+
+// ===== SUBIR VIDEO =====
 $("up").onsubmit=async e=>{
  e.preventDefault();
  const f=$("file").files[0],title=$("title").value.trim(),channel=$("chan").value.trim();
  if(!f||!title||!channel)return say("Completa el archivo, el título y el canal.");
+ if(!session)return say("Primero entra con tu correo y contraseña.");
  if(f.size>32*1024*1024)return say("El video pesa más de 32 MB. Elige uno más corto o comprímelo.");
- $("send").disabled=true;say("Subiendo…");
+ $("send").disabled=true;say("Revisando y subiendo… puede tardar un minuto.");
+ const local=URL.createObjectURL(f);
  try{
-  lastDur=0;const local=URL.createObjectURL(f),shot=await thumbOf(local),id=crypto.randomUUID();
-  const v={title,channel,by:me(),dur:lastDur,at:Date.now(),desc:$("desc").value.trim(),cat:$("cat").value,short:$("short").checked};
-  if(assets&&db){
-   const up=await assets.upload(f);v.url=up.url;v.asset=up.id;
-   if(shot){const t=await assets.upload(shot);v.thumb=t.url;v.thumbAsset=t.id}
-   await db.doc("videos/"+id).set(v);say("Video publicado.");
-  }else{
-   videos.unshift({...v,id,local:true,url:local,thumb:shot&&URL.createObjectURL(shot)});renderGrid();
-   say("Vista previa: este video se perderá al cerrar la página.");
-  }
-  $("up").reset();$("up").hidden=true;
- }catch(err){say("No se pudo subir: "+(err&&err.message||"inténtalo de nuevo."))}
- $("send").disabled=false;
+  lastDur=0;const shots=await frames(local),form=new FormData();
+  for(const [k,v] of Object.entries({titulo:title,canal:channel,descripcion:$("desc").value.trim(),categoria:$("cat").value,short:$("short").checked,duracion:lastDur,derechos:$("rights").checked?"si":"no"}))form.append(k,v);
+  form.append("video",f);
+  if(shots.length)form.append("miniatura",shots[Math.floor(shots.length/2)],"mini.jpg");
+  shots.forEach((b,n)=>form.append("cuadro",b,n+".jpg"));
+  const r=await api("subir",form);
+  if(r.estado==="bloqueado")say("🚫 No se publicó. Derechos de autor: "+r.motivo);
+  else{say(r.estado==="publicado"?"Video publicado.":"El video quedó en revisión: "+r.motivo);$("up").reset();$("up").hidden=true;tab="mine";await load()}
+ }catch(err){say("No se pudo subir: "+err.message)}
+ URL.revokeObjectURL(local);$("send").disabled=false;
 };
+
+// ===== CONTRASEÑA Y SESIÓN =====
+$("account").onclick=async()=>{
+ if(session){await sb.auth.signOut();return say("Sesión cerrada.")}
+ $("login").hidden=false;$("email").focus();
+};
+$("lcancel").onclick=()=>$("login").hidden=true;
+$("open").onclick=()=>{const f=session?$("up"):$("login");f.hidden=false;f.querySelector("input").focus()};
+$("login").onsubmit=async e=>{
+ e.preventDefault();
+ const {error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("pass").value});
+ if(error)return say("Correo o contraseña incorrectos.");
+ $("pass").value="";$("login").hidden=true;say("Sesión iniciada.");
+};
+// ===== OLVIDÉ MI CONTRASEÑA =====
+$("forgot").onclick=async()=>{
+ const email=$("email").value.trim();
+ if(!email)return say("Escribe tu correo y vuelve a tocar «Olvidé mi contraseña».");
+ const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split("#")[0]});
+ say(error?"No se pudo enviar el correo. Espera unos minutos.":"Si el correo existe, recibirás un enlace para crear una contraseña nueva.");
+};
+$("newpass").onsubmit=async e=>{
+ e.preventDefault();
+ const {error}=await sb.auth.updateUser({password:$("pass2").value});
+ if(error)return say("No se pudo cambiar la contraseña.");
+ $("newpass").reset();$("newpass").hidden=true;say("Contraseña actualizada.");
+};
+
+// ===== INICIO =====
 renderGrid();
-(async()=>{
- if(!window.claude?.use)return;
- const [d,a,u]=await Promise.all([claude.use("db"),claude.use("assets"),claude.use("user")]);
- db=d;assets=a;
- if(!db)return;
- const fail=()=>say("No se pudieron cargar los datos guardados.");
- db.collection("videos").onSnapshot(s=>{videos=s.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>b.at-a.at);renderGrid();const v=videos.find(x=>x.id===fromLink);if(v){fromLink="";play(v)}},fail);
- db.collection("likes").onSnapshot(s=>{votes=s.docs.map(x=>x.data());refresh()},fail);
- db.collection("hearts").onSnapshot(s=>{hearts=s.docs.map(x=>x.data());renderStats()},fail);
- db.collection("creact").onSnapshot(s=>{creact=s.docs.map(x=>x.data());renderComments()},fail);
- db.collection("followers").onSnapshot(s=>{followers=s.docs.map(x=>x.data());renderStats();renderGrid()},fail);
- db.collection("views").onSnapshot(s=>{views=s.docs.map(x=>x.data());renderStats();renderGrid()},fail);
- db.collection("comments").onSnapshot(s=>{comments=s.docs.map(x=>({...x.data(),id:x.id}));renderComments();renderGrid()},fail);
- try{uid=u&&await u.id();renderGrid();if(uid){if(current)$("del").hidden=current.by!==me();const s=await db.doc("data/users/"+uid+"/saved").get();if(s.exists){const d=s.data();saved=[...new Set([...saved,...(d.ids||[])])];subs=[...new Set([...subs,...(d.subs||[])])];history=[...new Set([...history,...(d.history||[])])];renderSave();renderStats();renderGrid()}}}catch(e){}
-})();
+if(sb)sb.auth.onAuthStateChange((evento,s2)=>{
+ if(evento==="PASSWORD_RECOVERY")$("newpass").hidden=false;
+ const changed=evento==="INITIAL_SESSION"||session?.user.id!==s2?.user.id;
+ session=s2;uid=s2?.user.id||null;$("account").textContent=s2?"Salir":"Entrar";
+ if(!s2){close();$("up").hidden=true}
+ if(changed)setTimeout(load,0);
+});
+else say("No se pudo conectar. Revisa tu internet.");
 </script>
 </body>
 </html>
