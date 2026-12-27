@@ -51,6 +51,8 @@ nav button{flex:1;min-width:0;border:0;background:none;font-size:10px;padding:8p
 #watch.mini #player{position:fixed;right:8px;bottom:calc(64px + env(safe-area-inset-bottom,0px));width:220px;max-width:60%;z-index:6;background:#000;border:1px solid var(--line);border-radius:12px;padding:6px}
 #player .row button{flex:1;padding:6px}
 #who{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}#who small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
+#ad{display:flex;flex-direction:column;gap:4px;color:inherit;text-decoration:none}#ad img{width:100%;max-height:180px;object-fit:contain;background:var(--card);border-radius:10px}
+#adform select{width:100%}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stats b{display:block;font:700 26px 'Space Grotesk',system-ui,sans-serif;color:var(--acc)}
 header button{padding:8px 10px}h1{white-space:nowrap}
 @media (max-width:420px){h1{font-size:18px}header{flex-wrap:wrap}}
@@ -80,7 +82,7 @@ header{display:grid;grid-template-columns:auto 1fr auto}
 <!-- ===== ENCABEZADO ===== -->
 <header>
  <h1><svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ig" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff3b30"/><stop offset="1" stop-color="#c4001a"/></linearGradient></defs><path d="M32 32L45 2l9 5zM32 32L19 62l-9-5z" fill="#000" stroke="#fff" stroke-width="1.5"/><circle cx="32" cy="32" r="19" fill="url(#ig)"/><ellipse cx="32" cy="32" rx="29" ry="12" transform="rotate(27 32 32)" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="66 60" stroke-dashoffset="4" stroke-linecap="round"/><path d="M27 23.5L41 31 27 38.5z" fill="#fff"/><ellipse cx="32" cy="32" rx="29" ry="12" transform="rotate(27 32 32)" fill="none" stroke="#000" stroke-width="3.5" stroke-dasharray="66 60" stroke-dashoffset="4" stroke-linecap="round"/></svg>Pulsar <b>Tube</b></h1>
- <div class="row"><span id="who" hidden></span><button id="account">Entrar</button><button id="mine">Mi canal</button><button class="p" id="open">Subir video</button></div>
+ <div class="row"><span id="who" hidden></span><button id="account">Entrar</button><button id="mine">Mi canal</button><button id="adbtn">Publicidad</button><button class="p" id="open">Subir video</button></div>
 </header>
 <!-- ===== CONTRASEÑA: entrar como creador ===== -->
 <form id="login" class="box col" hidden>
@@ -125,7 +127,27 @@ header{display:grid;grid-template-columns:auto 1fr auto}
  <small>MP4 o WebM, máximo 500 MB. Se revisan las imágenes antes de publicar.</small>
  <div class="row"><button class="p" id="send">Publicar</button><button type="button" id="cancel">Cancelar</button></div>
 </form>
+<!-- ===== CAMPAÑAS PUBLICITARIAS ===== -->
+<section id="ads" class="col" hidden>
+ <form id="adform" class="box col">
+  <h2>Crear campaña publicitaria</h2>
+  <input id="a-empresa" placeholder="Nombre de la empresa" maxlength="80" required aria-label="Empresa">
+  <input id="a-telefono" type="tel" placeholder="Teléfono de contacto" maxlength="20" required aria-label="Teléfono">
+  <input id="a-enlace" type="url" placeholder="Página de la empresa (https://...)" maxlength="300" required aria-label="Enlace">
+  <label>Imagen del anuncio (máximo 1 MB)<input id="a-imagen" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+  <select id="a-alcance" aria-label="Alcance"></select>
+  <select id="a-pais" aria-label="País"></select>
+  <input id="a-estado" placeholder="Estado o región" maxlength="60" aria-label="Estado o región">
+  <input id="a-ciudad" placeholder="Ciudad" maxlength="60" aria-label="Ciudad">
+  <label>Días (1 a 365)<input id="a-dias" type="number" min="1" max="365" value="1" required></label>
+  <strong id="a-total"></strong>
+  <small>Paga con tarjeta de crédito o débito, o por transferencia (te contactaremos con los datos). La campaña empieza cuando confirmamos el pago y revisamos el anuncio, y dura los días contratados (1 día = 24 horas). La ubicación es aproximada.</small>
+  <button class="p" id="a-send">Enviar campaña</button>
+ </form>
+ <div id="adlist" class="col"></div>
+</section>
 <p id="msg" role="status"></p>
+<a id="ad" target="_blank" rel="noopener sponsored" hidden><img alt=""><small></small></a>
 <!-- ===== REPRODUCTOR, REACCIONES Y COMENTARIOS ===== -->
 <section id="watch" class="col" hidden>
  <div id="player"><div id="screen"></div><div class="row"><button id="big">Agrandar</button><button id="mini">Achicar</button><button id="mx" hidden>Cerrar</button></div></div>
@@ -368,6 +390,80 @@ async function load(){
  }catch(e){say("No se pudieron cargar los videos.")}
 }
 
+// ===== PUBLICIDAD =====
+const PRECIO={mundo:10000,pais:5000,estado:3000,ciudad:2000},pesos=n=>"$"+Number(n).toLocaleString("es-CL");
+const NOMBRE={mundo:"Todo el mundo",pais:"Un país",estado:"Un estado o región",ciudad:"Una ciudad"};
+async function adApi(accion,body){
+ const headers={apikey:KEY_SB};
+ if(session)headers.Authorization="Bearer "+session.access_token;
+ if(typeof body==="string")headers["Content-Type"]="application/json";
+ const r=await fetch(URL_SB+"/functions/v1/publicidad?a="+accion,{method:body?"POST":"GET",headers,body});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(data.error||"Error "+r.status);
+ return data;
+}
+$("a-alcance").replaceChildren(...Object.keys(PRECIO).map(k=>new Option(NOMBRE[k]+" · "+pesos(PRECIO[k])+" por día",k)));
+const paises=new Intl.DisplayNames(["es"],{type:"region"});
+$("a-pais").replaceChildren(...("AR AU BE BO BR CA CH CL CN CO CR CU DE DO EC ES FR GB GT HN IN IT JP KR MX NI NL PA PE PR PT PY RU SE SV US UY VE").split(" ").map(c=>new Option(paises.of(c),c,c==="CL",c==="CL")));
+function adForm(){
+ const a=$("a-alcance").value,show=(id,on)=>{$(id).hidden=!on;$(id).required=on};
+ show("a-pais",a!=="mundo");show("a-estado",a==="estado"||a==="ciudad");show("a-ciudad",a==="ciudad");
+ $("a-total").textContent="Total: "+pesos((+$("a-dias").value||0)*PRECIO[a])+" (pesos chilenos)";
+}
+$("a-alcance").onchange=$("a-dias").oninput=adForm;adForm();
+async function adList(){
+ try{
+  const {admin,tarjeta,campanas}=await adApi("lista");
+  $("adlist").replaceChildren(el("h2",admin?"Todas las campañas":"Mis campañas"),...campanas.map(c=>{
+   const box=el("div");box.className="box col";
+   const img=el("img");img.src=c.imagen;img.alt="";
+   const fin=c.fin&&new Date(c.fin);
+   const estado=c.estado==="pendiente"?(c.pagado?"pagada, en revisión":"pendiente de pago"):c.estado!=="activa"?c.estado:fin<Date.now()?"terminada":"activa hasta "+fin.toLocaleString("es-CL");
+   const donde=c.alcance==="mundo"?"Todo el mundo":[c.ciudad,c.estado_region,paises.of(c.pais)].filter(Boolean).join(", ");
+   box.append(el("strong",c.empresa+" · "+pesos(c.total)),img,el("small",donde+" · "+c.dias+(c.dias===1?" día":" días")),el("small",c.servidas+" vistas · "+estado));
+   if(tarjeta&&c.estado==="pendiente"&&!c.pagado){
+    const b=el("button","Pagar con tarjeta");b.className="p";
+    b.onclick=async()=>{b.disabled=true;try{location.href=(await adApi("pagar",JSON.stringify({id:c.id}))).url}catch(e){say(e.message);b.disabled=false}};
+    box.append(b);
+   }
+   if(admin){
+    box.append(el("small",c.telefono+" · "+c.enlace));
+    if(c.estado==="pendiente"){
+     const row=el("div");row.className="row";
+     for(const [accion,label] of [["aprobar",c.pagado?"Publicar anuncio":"Pago recibido: activar"],["rechazar",c.pagado?"Rechazar (devolver dinero)":"Rechazar"]]){
+      const b=el("button",label);b.onclick=async()=>{try{await adApi(accion,JSON.stringify({id:c.id}));await adList()}catch(e){say(e.message)}};row.append(b);
+     }
+     box.append(row);
+    }
+   }
+   return box;
+  }));
+ }catch(e){say("No se pudieron cargar las campañas: "+e.message)}
+}
+$("adbtn").onclick=()=>{if(!session){say("Entra o crea una cuenta para hacer publicidad.");return ask($("login"))}$("ads").hidden=!$("ads").hidden;if(!$("ads").hidden)adList()};
+$("adform").onsubmit=async e=>{
+ e.preventDefault();
+ const form=new FormData();
+ for(const k of ["empresa","telefono","enlace","alcance","pais","estado","ciudad","dias"])form.append(k,$("a-"+k).value);
+ form.append("imagen",$("a-imagen").files[0]);
+ $("a-send").disabled=true;
+ try{const r=await adApi("crear",form);say("Campaña enviada. Total: "+pesos(r.total)+". Paga con tarjeta en «Mis campañas» o espera los datos para transferir.");$("adform").reset();adForm();await adList()}
+ catch(err){say("No se pudo enviar: "+err.message)}
+ $("a-send").disabled=false;
+};
+// Muestra un anuncio y lo cuenta cuando se ve al menos 1 segundo
+async function loadAd(){
+ try{
+  const a=await adApi("anuncio");if(!a)return;
+  const box=$("ad"),img=box.querySelector("img");box.href=a.enlace;box.querySelector("small").textContent="Publicidad · "+a.empresa;img.src=a.imagen;box.hidden=false;
+  let timer;const io=new IntersectionObserver(([x])=>{
+   clearTimeout(timer);
+   if(x.isIntersecting)timer=setTimeout(()=>{if(!document.hidden&&img.complete&&img.naturalWidth){io.disconnect();adApi("visto",JSON.stringify({id:a.id})).catch(()=>{})}},1000);
+  },{threshold:.5});
+  img.onload=()=>io.observe(box);
+ }catch(e){}
+}
+
 // ===== SUBIR VIDEO =====
 $("up").onsubmit=async e=>{
  e.preventDefault();
@@ -454,12 +550,13 @@ $("newpass").onsubmit=async e=>{
 };
 
 // ===== INICIO =====
-renderGrid();
+renderGrid();loadAd();
+if(location.search.includes("pago="))say(location.search.includes("pago=ok")?"Pago recibido. Revisaremos tu anuncio y comenzará.":"El pago no se completó todavía.");
 if(sb)sb.auth.onAuthStateChange((evento,s2)=>{
  if(evento==="PASSWORD_RECOVERY")$("newpass").hidden=false;
  const changed=evento==="INITIAL_SESSION"||session?.user.id!==s2?.user.id;
  session=s2;uid=s2?.user.id||null;$("account").textContent=s2?"Salir":"Entrar";
- if(!s2){close();$("up").hidden=true;$("newchan").hidden=true}
+ if(!s2){close();$("ads").hidden=true;$("up").hidden=true;$("newchan").hidden=true}
  if(changed)setTimeout(()=>{showUser();load()},0);
 });
 else say("No se pudo conectar. Revisa tu internet.");
