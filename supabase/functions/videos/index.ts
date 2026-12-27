@@ -5,7 +5,7 @@ import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 import { createHash } from "node:crypto";
 
 // ===== CONFIGURACIÓN (las claves van en Supabase > Edge Functions > Secrets) =====
-const env = (k: string) => Deno.env.get(k) ?? "";
+const env = (k: string) => (Deno.env.get(k) ?? "").trim(); // sin espacios ni saltos de línea al pegar
 const B2 = "https://s3.us-east-005.backblazeb2.com/pulsar-tube-videos-cc/";
 const MAX = 500 * 1024 * 1024;
 const WEB = "https://ccaamano950-prog.github.io";
