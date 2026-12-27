@@ -2,11 +2,13 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { AwsClient } from "npm:aws4fetch@1";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
+import { createHash } from "node:crypto";
 
 // ===== CONFIGURACIÓN (las claves van en Supabase > Edge Functions > Secrets) =====
 const env = (k: string) => Deno.env.get(k) ?? "";
 const B2 = "https://s3.us-east-005.backblazeb2.com/pulsar-tube-videos-cc/";
-const MAX = 32 * 1024 * 1024;
+const MAX = 500 * 1024 * 1024;
+const WEB = "https://ccaamano950-prog.github.io";
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
 const b2 = () => new AwsClient({ accessKeyId: env("B2_KEY_ID"), secretAccessKey: env("B2_APP_KEY"), service: "s3", region: "us-east-005" });
 
@@ -32,6 +34,16 @@ async function creador(req: Request) {
 async function guardar(clave: string, archivo: File, tipo: string) {
   const r = await b2().fetch(B2 + clave, { method: "PUT", body: await archivo.arrayBuffer(), headers: { "Content-Type": tipo } });
   if (!r.ok) throw new Error("Backblaze rechazó el archivo (" + r.status + ")");
+}
+// Permite que la página suba el video directo al bucket (CORS)
+async function permitirSubidas() {
+  const xml = "<CORSConfiguration><CORSRule><AllowedOrigin>" + WEB + "</AllowedOrigin>" +
+    "<AllowedMethod>PUT</AllowedMethod><AllowedHeader>*</AllowedHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule></CORSConfiguration>";
+  const r = await b2().fetch(B2.slice(0, -1) + "?cors", {
+    method: "PUT", body: xml, headers: { "Content-MD5": createHash("md5").update(xml).digest("base64") },
+  });
+  if (!r.ok) console.error("CORS", r.status, await r.text());
+  return r.ok;
 }
 async function enlace(clave: string | null) {
   if (!clave) return null;
@@ -99,18 +111,43 @@ async function lista(req: Request) {
 }
 
 // ===== SUBIR VIDEO =====
+// Paso 1: la página pide un permiso temporal y sube el video directo a Backblaze
+async function preparar(req: Request) {
+  const { tipo, peso } = await req.json();
+  if (!["video/mp4", "video/webm"].includes(tipo) || !(peso > 0 && peso <= MAX)) return json({ error: "Usa MP4 o WebM de máximo 500 MB." }, 400);
+  if (!await permitirSubidas()) return json({ error: "Backblaze no dejó activar las subidas. Revisa que la clave tenga lectura y escritura." }, 500);
+  const archivo = crypto.randomUUID() + (tipo === "video/webm" ? ".webm" : ".mp4");
+  const url = new URL(B2 + archivo);
+  url.searchParams.set("X-Amz-Expires", "3600"); // 1 hora
+  const firmado = await b2().sign(url.toString(), { method: "PUT", aws: { signQuery: true } });
+  return json({ archivo, url: firmado.url });
+}
+
+// Paso 2: con el video ya en Backblaze, se revisa y se guardan sus datos en Supabase
 async function subir(req: Request, uid: string) {
-  if (Number(req.headers.get("content-length")) > MAX + 3 * 1024 * 1024) return json({ error: "El video pesa más de 32 MB." }, 413);
+  if (Number(req.headers.get("content-length")) > 8 * 1024 * 1024) return json({ error: "Datos demasiado grandes." }, 413);
   const f = await req.formData();
-  const video = f.get("video"), mini = f.get("miniatura");
+  const archivo = String(f.get("archivo") ?? ""), mini = f.get("miniatura");
   const titulo = String(f.get("titulo") ?? "").trim().slice(0, 100);
   const nombre = String(f.get("canal") ?? "").trim().slice(0, 40);
-  if (!(video instanceof File) || !titulo || !nombre) return json({ error: "Completa el archivo, el título y el canal." }, 400);
-  if (!["video/mp4", "video/webm"].includes(video.type) || video.size > MAX) return json({ error: "Usa MP4 o WebM de máximo 32 MB." }, 400);
+  if (!/^[0-9a-f-]{36}\.(mp4|webm)$/.test(archivo) || !titulo || !nombre) return json({ error: "Completa el archivo, el título y el canal." }, 400);
   if (f.get("derechos") !== "si") return json({ error: "Debes declarar que tienes los derechos." }, 400);
+  const id = archivo.slice(0, 36);
+  const previo = await db.from("videos").select("id").eq("id", id).maybeSingle();
+  if (previo.error) throw previo.error;
+  if (previo.data) return json({ error: "Ese video ya está registrado." }, 409);
+  const subido = await b2().fetch(B2 + archivo, { method: "HEAD" });
+  const peso = Number(subido.headers.get("content-length"));
+  if (!subido.ok || !(peso > 0 && peso <= MAX)) {
+    await borrar([archivo]);
+    return json({ error: "El video no llegó bien a Backblaze o pesa más de 500 MB." }, 400);
+  }
 
   const rev = await revisar(f.getAll("cuadro").filter((x): x is File => x instanceof File));
-  if (rev.veredicto === "protegido") return json({ estado: "bloqueado", motivo: rev.motivo });
+  if (rev.veredicto === "protegido") {
+    await borrar([archivo]);
+    return json({ estado: "bloqueado", motivo: rev.motivo });
+  }
   const estado = rev.veredicto === "limpio" ? "publicado" : "revision";
 
   let { data: canal } = await db.from("canales").select("id").eq("dueno", uid).eq("nombre", nombre).limit(1).maybeSingle();
@@ -120,11 +157,8 @@ async function subir(req: Request, uid: string) {
     canal = nuevo.data;
   }
 
-  const id = crypto.randomUUID();
-  const archivo = id + (video.type === "video/webm" ? ".webm" : ".mp4");
   const miniatura = mini instanceof File && mini.size < 1024 * 1024 ? id + ".jpg" : null;
   try {
-    await guardar(archivo, video, video.type);
     if (miniatura) await guardar(miniatura, mini as File, "image/jpeg");
     const { error } = await db.from("videos").insert({
       id, canal: canal!.id, titulo, archivo, miniatura, estado, motivo: rev.motivo,
@@ -163,6 +197,7 @@ Deno.serve(async (req) => {
     const yo = await creador(req);
     if (!yo) return json({ error: "Solo el creador puede hacer esto." }, 403);
     if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
+    if (accion === "preparar") return await preparar(req);
     if (accion === "subir") return await subir(req, yo.id);
     if (accion === "aprobar" || accion === "borrar") return await cambiar(req, yo.id, accion);
     return json({ error: "Acción desconocida." }, 400);

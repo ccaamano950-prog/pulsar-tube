@@ -109,7 +109,7 @@ header{display:grid;grid-template-columns:auto 1fr auto}
  <select id="cat" aria-label="Categoría"><option>Música</option><option>Juegos</option><option>Deportes</option><option>Noticias</option><option>Películas</option><option>Comedia</option><option>Educación</option><option>Tecnología</option><option>Cocina</option><option>Viajes</option><option>Belleza</option><option>Autos</option><option>Mascotas</option><option>Infantil</option><option>Podcasts</option><option selected>Otros</option></select>
  <label><input type="checkbox" id="short" style="width:auto"> Es un Short (video vertical)</label>
  <label><input type="checkbox" id="rights" style="width:auto" required> Declaro que tengo los derechos de este video</label>
- <small>MP4 o WebM, máximo 32 MB. Se revisan las imágenes antes de publicar.</small>
+ <small>MP4 o WebM, máximo 500 MB. Se revisan las imágenes antes de publicar.</small>
  <div class="row"><button class="p" id="send">Publicar</button><button type="button" id="cancel">Cancelar</button></div>
 </form>
 <p id="msg" role="status"></p>
@@ -361,15 +361,21 @@ $("up").onsubmit=async e=>{
  const f=$("file").files[0],title=$("title").value.trim(),channel=$("chan").value.trim();
  if(!f||!title||!channel)return say("Completa el archivo, el título y el canal.");
  if(!session)return say("Primero entra con tu correo y contraseña.");
- if(f.size>32*1024*1024)return say("El video pesa más de 32 MB. Elige uno más corto o comprímelo.");
+ if(f.size>500*1024*1024)return say("El video pesa más de 500 MB. Elige uno más corto o comprímelo.");
  $("send").disabled=true;say("Revisando y subiendo… puede tardar un minuto.");
  const local=URL.createObjectURL(f);
  try{
   lastDur=0;const shots=await frames(local),form=new FormData();
   for(const [k,v] of Object.entries({titulo:title,canal:channel,descripcion:$("desc").value.trim(),categoria:$("cat").value,short:$("short").checked,duracion:lastDur,derechos:$("rights").checked?"si":"no"}))form.append(k,v);
-  form.append("video",f);
   if(shots.length)form.append("miniatura",shots[Math.floor(shots.length/2)],"mini.jpg");
   shots.forEach((b,n)=>form.append("cuadro",b,n+".jpg"));
+  // El video va directo a Backblaze; Supabase solo guarda sus datos
+  const permiso=await api("preparar",JSON.stringify({tipo:f.type,peso:f.size}));
+  say("Subiendo el video… no cierres la página.");
+  const put=await fetch(permiso.url,{method:"PUT",headers:{"Content-Type":f.type},body:f});
+  if(!put.ok)throw new Error("Backblaze respondió "+put.status);
+  form.append("archivo",permiso.archivo);
+  say("Revisando derechos de autor…");
   const r=await api("subir",form);
   if(r.estado==="bloqueado")say("🚫 No se publicó. Derechos de autor: "+r.motivo);
   else{say(r.estado==="publicado"?"Video publicado.":"El video quedó en revisión: "+r.motivo);$("up").reset();$("up").hidden=true;tab="mine";await load()}
