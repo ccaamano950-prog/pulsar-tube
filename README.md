@@ -4,7 +4,7 @@
 
 1. **Base de datos:** ya está aplicada (`supabase/migrations/revision_de_videos.sql`).
 2. **Tu usuario:** Supabase > Authentication > Users > Add user (tu correo y una contraseña, marcando "Auto Confirm User").
-3. **Cerrar registros:** Authentication > Sign In / Providers > desactivar "Allow new users to sign up".
+3. **Abrir registros:** Authentication > Sign In / Providers > activar "Allow new users to sign up" y desactivar "Confirm email".
 4. **Claves:** Edge Functions > Secrets:
    - `OWNER_EMAIL` (el mismo correo del paso 2)
    - `B2_KEY_ID` y `B2_APP_KEY` (Backblaze > Application Keys, con lectura y escritura en `pulsar-tube-videos-cc`)

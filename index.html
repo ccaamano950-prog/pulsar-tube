@@ -50,6 +50,7 @@ nav button{flex:1;min-width:0;border:0;background:none;font-size:10px;padding:8p
 #watch.mini>:not(#player){display:none}
 #watch.mini #player{position:fixed;right:8px;bottom:calc(64px + env(safe-area-inset-bottom,0px));width:220px;max-width:60%;z-index:6;background:#000;border:1px solid var(--line);border-radius:12px;padding:6px}
 #player .row button{flex:1;padding:6px}
+#who{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}#who small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stats b{display:block;font:700 26px 'Space Grotesk',system-ui,sans-serif;color:var(--acc)}
 header button{padding:8px 10px}h1{white-space:nowrap}
 @media (max-width:420px){h1{font-size:18px}header{flex-wrap:wrap}}
@@ -79,14 +80,14 @@ header{display:grid;grid-template-columns:auto 1fr auto}
 <!-- ===== ENCABEZADO ===== -->
 <header>
  <h1><svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ig" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff3b30"/><stop offset="1" stop-color="#c4001a"/></linearGradient></defs><path d="M32 32L45 2l9 5zM32 32L19 62l-9-5z" fill="#000" stroke="#fff" stroke-width="1.5"/><circle cx="32" cy="32" r="19" fill="url(#ig)"/><ellipse cx="32" cy="32" rx="29" ry="12" transform="rotate(27 32 32)" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="66 60" stroke-dashoffset="4" stroke-linecap="round"/><path d="M27 23.5L41 31 27 38.5z" fill="#fff"/><ellipse cx="32" cy="32" rx="29" ry="12" transform="rotate(27 32 32)" fill="none" stroke="#000" stroke-width="3.5" stroke-dasharray="66 60" stroke-dashoffset="4" stroke-linecap="round"/></svg>Pulsar <b>Tube</b></h1>
- <div class="row"><button id="account">Entrar</button><button id="mine">Mi canal</button><button class="p" id="open">Subir video</button></div>
+ <div class="row"><span id="who" hidden></span><button id="account">Entrar</button><button id="mine">Mi canal</button><button class="p" id="open">Subir video</button></div>
 </header>
 <!-- ===== CONTRASEÑA: entrar como creador ===== -->
 <form id="login" class="box col" hidden>
- <h2>Acceso del creador</h2>
+ <h2>Entrar o crear cuenta</h2>
  <input id="email" type="email" placeholder="Correo" autocomplete="username" required aria-label="Correo">
  <input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password" required aria-label="Contraseña">
- <div class="row"><button class="p">Entrar</button><button type="button" id="lcancel">Cancelar</button></div>
+ <div class="row"><button class="p">Entrar</button><button type="button" id="signup">Crear cuenta</button><button type="button" id="lcancel">Cancelar</button></div>
  <!-- ===== OLVIDÉ MI CONTRASEÑA ===== -->
  <button type="button" id="forgot">Olvidé mi contraseña</button>
 </form>
@@ -96,6 +97,12 @@ header{display:grid;grid-template-columns:auto 1fr auto}
  <input id="pass2" type="password" placeholder="Contraseña nueva (mínimo 8)" minlength="8" autocomplete="new-password" required aria-label="Contraseña nueva">
  <button class="p">Guardar contraseña</button>
 </form>
+<!-- ===== CREAR CANAL ===== -->
+<form id="newchan" class="box col" hidden>
+ <h2>Crea tu canal</h2>
+ <input id="cname" placeholder="Nombre de tu canal" maxlength="40" required aria-label="Nombre de tu canal">
+ <div class="row"><button class="p">Crear canal</button><button type="button" id="ccancel">Cancelar</button></div>
+</form>
 <!-- ===== BUSCADOR Y CATEGORÍAS ===== -->
 <input id="q" type="search" placeholder="Buscar videos o canales" aria-label="Buscar">
 <div class="chips" id="chips"></div>
@@ -104,7 +111,6 @@ header{display:grid;grid-template-columns:auto 1fr auto}
  <h2>Subir video</h2>
  <input id="file" type="file" accept="video/mp4,video/webm" required aria-label="Archivo de video">
  <input id="title" placeholder="Título" maxlength="100" required aria-label="Título">
- <input id="chan" placeholder="Nombre de tu canal" maxlength="40" required aria-label="Canal">
  <input id="desc" placeholder="Descripción (opcional)" maxlength="500" aria-label="Descripción">
  <select id="cat" aria-label="Categoría"><option>Música</option><option>Juegos</option><option>Deportes</option><option>Noticias</option><option>Películas</option><option>Comedia</option><option>Educación</option><option>Tecnología</option><option>Cocina</option><option>Viajes</option><option>Belleza</option><option>Autos</option><option>Mascotas</option><option>Infantil</option><option>Podcasts</option><option selected>Otros</option></select>
  <label><input type="checkbox" id="short" style="width:auto"> Es un Short (video vertical)</label>
@@ -149,7 +155,7 @@ function info(v){return v.demo?"Demostración":count(views,v.id)+" vistas · "+"
 function renderMetrics(){
  $("metrics").hidden=tab!=="mine";
  if(tab!=="mine")return;
- const own=videos.filter(v=>v.by===me()),ids=own.map(v=>v.id),names=[...new Set(own.map(v=>v.channel))];
+ const own=videos.filter(v=>v.by===me()),ids=own.map(v=>v.id),names=mychan?[mychan]:[];
  const total=a=>a.filter(x=>ids.includes(x.video)).length;
  const tiles=el("div");tiles.className="stats";
  for(const [label,n] of [["Suscriptores",followers.filter(f=>names.includes(f.channel)).length],["Vistas",total(views)],["👍 Me gusta",total(likes)],["👎 No me gusta",total(votes.filter(x=>x.down))],["Comentarios",total(comments)],["Videos",own.length]]){
@@ -249,8 +255,8 @@ function play(v){
  current=v;cancelAnimationFrame(raf);
  size("");$("link").hidden=true;$("watch").hidden=false;$("wt").textContent=v.title;$("wc").textContent=v.channel;$("wd").textContent=v.desc||"";
  history=[v.id,...history.filter(x=>x!==v.id)].slice(0,50);persist();
- $("del").hidden=v.by!==me();$("del").textContent="Eliminar";
- $("approve").hidden=!(v.by===me()&&v.estado==="revision");
+ $("del").hidden=!v.borrable;$("del").textContent="Eliminar";
+ $("approve").hidden=!v.aprobable;
  const m=el("video");m.src=v.url;m.controls=true;m.loop=!!v.short;m.style.objectFit="contain";m.playsInline=true;$("screen").replaceChildren(m);m.play().catch(()=>{}); renderSave();renderStats();renderComments();$("watch").scrollIntoView({behavior:"smooth"});
 }
 function close(){current=null;cancelAnimationFrame(raf);$("screen").replaceChildren();$("watch").hidden=true}
@@ -265,7 +271,7 @@ const say=t=>$("msg").textContent=t;
 
 $("q").oninput=renderGrid;
 for(const b of document.querySelectorAll("nav button"))b.onclick=()=>{tab=b.dataset.t;if(current)size("mini");renderGrid();window.scrollTo(0,0)};
-$("mine").onclick=()=>{tab="mine";if(current)size("mini");renderGrid();window.scrollTo(0,0)};
+$("mine").onclick=()=>{if(!session)return ask($("login"));if(!mychan)ask($("newchan"));tab="mine";if(current)size("mini");renderGrid();window.scrollTo(0,0)};
 $("wc").onclick=()=>{channelName=current.channel;tab="channel";ctab=current.short?"shorts":"videos";size("mini");renderGrid()};
 $("sub").onclick=()=>follow(current.channel);
 $("share").onclick=async()=>{
@@ -316,7 +322,7 @@ $("approve").onclick=async()=>{
  catch(e){say("No se pudo publicar: "+e.message)}
 };
 $("del").onclick=async()=>{
- if(current.by!==me())return;
+ if(!current.borrable)return;
  if($("del").textContent==="Eliminar"){$("del").textContent="Toca otra vez para eliminar";return}
  try{await api("borrar",JSON.stringify({id:current.id}));close();await load()}
  catch(e){say("No se pudo eliminar el video: "+e.message)}
@@ -338,7 +344,7 @@ function frames(url){return new Promise(res=>{
 // ===== CONEXIÓN CON SUPABASE (esta clave es pública; las secretas no van aquí) =====
 const URL_SB="https://kecbiwiuamgicpzsnizl.supabase.co",KEY_SB="sb_publishable_PT9wprAXdWwJNmiT4bg2nA_bqxmI-Ro";
 const sb=window.supabase?.createClient(URL_SB,KEY_SB);
-let session=null;
+let session=null,mychan=null;
 async function api(accion,body){
  const headers={apikey:KEY_SB};
  if(session)headers.Authorization="Bearer "+session.access_token;
@@ -358,15 +364,15 @@ async function load(){
 // ===== SUBIR VIDEO =====
 $("up").onsubmit=async e=>{
  e.preventDefault();
- const f=$("file").files[0],title=$("title").value.trim(),channel=$("chan").value.trim();
- if(!f||!title||!channel)return say("Completa el archivo, el título y el canal.");
+ const f=$("file").files[0],title=$("title").value.trim();
+ if(!f||!title)return say("Completa el archivo y el título.");
  if(!session)return say("Primero entra con tu correo y contraseña.");
  if(f.size>500*1024*1024)return say("El video pesa más de 500 MB. Elige uno más corto o comprímelo.");
  $("send").disabled=true;say("Revisando y subiendo… puede tardar un minuto.");
  const local=URL.createObjectURL(f);
  try{
   lastDur=0;const shots=await frames(local),form=new FormData();
-  for(const [k,v] of Object.entries({titulo:title,canal:channel,descripcion:$("desc").value.trim(),categoria:$("cat").value,short:$("short").checked,duracion:lastDur,derechos:$("rights").checked?"si":"no"}))form.append(k,v);
+  for(const [k,v] of Object.entries({titulo:title,descripcion:$("desc").value.trim(),categoria:$("cat").value,short:$("short").checked,duracion:lastDur,derechos:$("rights").checked?"si":"no"}))form.append(k,v);
   if(shots.length)form.append("miniatura",shots[Math.floor(shots.length/2)],"mini.jpg");
   shots.forEach((b,n)=>form.append("cuadro",b,n+".jpg"));
   // El video va directo a Backblaze; Supabase solo guarda sus datos
@@ -389,7 +395,33 @@ $("account").onclick=async()=>{
  $("login").hidden=false;$("email").focus();
 };
 $("lcancel").onclick=()=>$("login").hidden=true;
-$("open").onclick=()=>{const f=session?$("up"):$("login");f.hidden=false;f.querySelector("input").focus()};
+const ask=f=>{f.hidden=false;f.querySelector("input").focus()};
+$("open").onclick=()=>ask(!session?$("login"):mychan?$("up"):$("newchan"));
+// ===== CREAR CUENTA Y CANAL =====
+$("signup").onclick=async()=>{
+ const email=$("email").value.trim(),password=$("pass").value;
+ if(!email||password.length<8)return say("Escribe tu correo y una contraseña de 8 caracteres o más.");
+ const {data,error}=await sb.auth.signUp({email,password});
+ if(error)return say("No se pudo crear la cuenta. Si ya tienes una, toca Entrar.");
+ if(!data.session)return say("Revisa tu correo para confirmar la cuenta.");
+ $("pass").value="";$("login").hidden=true;say("Cuenta creada. Toca «Mi canal» para crear tu canal.");
+};
+$("ccancel").onclick=()=>$("newchan").hidden=true;
+$("newchan").onsubmit=async e=>{
+ e.preventDefault();
+ const nombre=$("cname").value.trim();if(!nombre||!session)return;
+ const {error}=await sb.from("canales").insert({nombre});
+ if(error)return say(error.code==="23505"?"Ese nombre ya existe o ya tienes un canal.":"No se pudo crear el canal.");
+ $("newchan").hidden=true;mychan=nombre;say("Canal creado. Ya puedes subir videos.");tab="mine";renderGrid();
+};
+// Mini logo con el correo
+async function showUser(){
+ const w=$("who");w.hidden=!session;mychan=null;
+ if(!session)return w.replaceChildren();
+ const email=session.user.email;w.replaceChildren(avatar(email),el("small",email));
+ const {data}=await sb.from("canales").select("nombre").eq("dueno",uid).limit(1).maybeSingle();
+ mychan=data?.nombre||null;renderGrid();
+}
 $("login").onsubmit=async e=>{
  e.preventDefault();
  const {error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("pass").value});
@@ -416,8 +448,8 @@ if(sb)sb.auth.onAuthStateChange((evento,s2)=>{
  if(evento==="PASSWORD_RECOVERY")$("newpass").hidden=false;
  const changed=evento==="INITIAL_SESSION"||session?.user.id!==s2?.user.id;
  session=s2;uid=s2?.user.id||null;$("account").textContent=s2?"Salir":"Entrar";
- if(!s2){close();$("up").hidden=true}
- if(changed)setTimeout(load,0);
+ if(!s2){close();$("up").hidden=true;$("newchan").hidden=true}
+ if(changed)setTimeout(()=>{showUser();load()},0);
 });
 else say("No se pudo conectar. Revisa tu internet.");
 </script>

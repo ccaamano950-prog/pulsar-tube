@@ -20,14 +20,20 @@ const CORS = {
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-// ===== CREADOR: solo el correo de OWNER_EMAIL puede subir, aprobar y borrar =====
-async function creador(req: Request) {
+// ===== USUARIOS: cualquiera con cuenta puede crear su canal; OWNER_EMAIL administra =====
+async function usuario(req: Request) {
   const token = req.headers.get("Authorization")?.replace("Bearer ", "");
-  const dueno = env("OWNER_EMAIL").trim().toLowerCase();
-  if (!token || !dueno) return null;
+  if (!token) return null;
   const { data } = await db.auth.getUser(token);
-  const u = data.user;
-  return u && u.email_confirmed_at && u.email?.toLowerCase() === dueno ? u : null;
+  return data.user?.email_confirmed_at ? data.user : null;
+}
+type Usuario = NonNullable<Awaited<ReturnType<typeof usuario>>>;
+const esAdmin = (u: Usuario | null) => !!u && !!env("OWNER_EMAIL") && u.email?.toLowerCase() === env("OWNER_EMAIL").toLowerCase();
+const MAX_VIDEOS = 10; // por canal, menos el administrador (cuida el espacio de Backblaze)
+async function miCanal(uid: string) {
+  const { data, error } = await db.from("canales").select("id, nombre").eq("dueno", uid).limit(1).maybeSingle();
+  if (error) throw error;
+  return data;
 }
 
 // ===== ALMACENAMIENTO (Backblaze B2, bucket privado) =====
@@ -96,9 +102,10 @@ async function revisar(cuadros: File[]): Promise<{ veredicto: string; motivo: st
 
 // ===== LISTA DE VIDEOS (visitas: solo publicados; creador: todos) =====
 async function lista(req: Request) {
-  const yo = await creador(req);
+  const yo = await usuario(req), admin = esAdmin(yo);
+  const canal = yo ? await miCanal(yo.id) : null;
   let q = db.from("videos").select("*, canales(nombre, dueno)").order("creado", { ascending: false }).limit(100);
-  if (!yo) q = q.eq("estado", "publicado");
+  if (!admin) q = canal ? q.or("estado.eq.publicado,canal.eq." + canal.id) : q.eq("estado", "publicado");
   const { data, error } = await q;
   if (error) throw error;
   return json(await Promise.all(data.map(async (v) => ({
@@ -106,13 +113,22 @@ async function lista(req: Request) {
     dur: Number(v.duracion) || 0, at: Date.parse(v.creado), channel: v.canales.nombre,
     url: await enlace(v.archivo), thumb: await enlace(v.miniatura),
     mio: !!yo && v.canales.dueno === yo.id,
-    ...(yo ? { estado: v.estado, motivo: v.motivo } : {}),
+    borrable: !!yo && (admin || v.canales.dueno === yo.id),
+    aprobable: admin && v.estado === "revision",
+    ...(admin || (yo && v.canales.dueno === yo.id) ? { estado: v.estado, motivo: v.motivo } : {}),
   }))));
 }
 
 // ===== SUBIR VIDEO =====
 // Paso 1: la página pide un permiso temporal y sube el video directo a Backblaze
-async function preparar(req: Request) {
+async function preparar(req: Request, yo: Usuario) {
+  const canal = await miCanal(yo.id);
+  if (!canal) return json({ error: "Primero crea tu canal." }, 400);
+  if (!esAdmin(yo)) {
+    const { count, error } = await db.from("videos").select("id", { count: "exact", head: true }).eq("canal", canal.id);
+    if (error) throw error;
+    if ((count ?? 0) >= MAX_VIDEOS) return json({ error: "Tu canal llegó al máximo de " + MAX_VIDEOS + " videos." }, 400);
+  }
   const { tipo, peso } = await req.json();
   if (!["video/mp4", "video/webm"].includes(tipo) || !(peso > 0 && peso <= MAX)) return json({ error: "Usa MP4 o WebM de máximo 500 MB." }, 400);
   if (!await permitirSubidas()) return json({ error: "Backblaze no dejó activar las subidas. Revisa que la clave tenga lectura y escritura." }, 500);
@@ -124,13 +140,14 @@ async function preparar(req: Request) {
 }
 
 // Paso 2: con el video ya en Backblaze, se revisa y se guardan sus datos en Supabase
-async function subir(req: Request, uid: string) {
+async function subir(req: Request, yo: Usuario) {
+  const canal = await miCanal(yo.id);
+  if (!canal) return json({ error: "Primero crea tu canal." }, 400);
   if (Number(req.headers.get("content-length")) > 8 * 1024 * 1024) return json({ error: "Datos demasiado grandes." }, 413);
   const f = await req.formData();
   const archivo = String(f.get("archivo") ?? ""), mini = f.get("miniatura");
   const titulo = String(f.get("titulo") ?? "").trim().slice(0, 100);
-  const nombre = String(f.get("canal") ?? "").trim().slice(0, 40);
-  if (!/^[0-9a-f-]{36}\.(mp4|webm)$/.test(archivo) || !titulo || !nombre) return json({ error: "Completa el archivo, el título y el canal." }, 400);
+  if (!/^[0-9a-f-]{36}\.(mp4|webm)$/.test(archivo) || !titulo) return json({ error: "Completa el archivo y el título." }, 400);
   if (f.get("derechos") !== "si") return json({ error: "Debes declarar que tienes los derechos." }, 400);
   const id = archivo.slice(0, 36);
   const previo = await db.from("videos").select("id").eq("id", id).maybeSingle();
@@ -148,20 +165,15 @@ async function subir(req: Request, uid: string) {
     await borrar([archivo]);
     return json({ estado: "bloqueado", motivo: rev.motivo });
   }
-  const estado = rev.veredicto === "limpio" ? "publicado" : "revision";
-
-  let { data: canal } = await db.from("canales").select("id").eq("dueno", uid).eq("nombre", nombre).limit(1).maybeSingle();
-  if (!canal) {
-    const nuevo = await db.from("canales").insert({ dueno: uid, nombre }).select("id").single();
-    if (nuevo.error) throw nuevo.error;
-    canal = nuevo.data;
-  }
+  // Las imágenes las envía el navegador: los videos de otras personas los aprueba el administrador
+  const estado = rev.veredicto === "limpio" && esAdmin(yo) ? "publicado" : "revision";
+  const motivo = estado === "revision" && rev.veredicto === "limpio" ? "Esperando aprobación del administrador." : rev.motivo;
 
   const miniatura = mini instanceof File && mini.size < 1024 * 1024 ? id + ".jpg" : null;
   try {
     if (miniatura) await guardar(miniatura, mini as File, "image/jpeg");
     const { error } = await db.from("videos").insert({
-      id, canal: canal!.id, titulo, archivo, miniatura, estado, motivo: rev.motivo,
+      id, canal: canal.id, titulo, archivo, miniatura, estado, motivo,
       descripcion: String(f.get("descripcion") ?? "").slice(0, 500),
       categoria: String(f.get("categoria") ?? "Otros").slice(0, 30),
       es_short: f.get("short") === "true",
@@ -172,14 +184,15 @@ async function subir(req: Request, uid: string) {
     await borrar([archivo, miniatura]);
     throw e;
   }
-  return json({ estado, motivo: rev.motivo });
+  return json({ estado, motivo });
 }
 
-// ===== APROBAR O BORRAR UN VIDEO PROPIO =====
-async function cambiar(req: Request, uid: string, accion: string) {
+// ===== APROBAR (solo administrador) O BORRAR (dueño o administrador) =====
+async function cambiar(req: Request, yo: Usuario, accion: string) {
+  if (accion === "aprobar" && !esAdmin(yo)) return json({ error: "Solo el administrador puede aprobar." }, 403);
   const { id } = await req.json();
   const { data: v } = await db.from("videos").select("archivo, miniatura, canales(dueno)").eq("id", id).maybeSingle();
-  if (!v || (v.canales as unknown as { dueno: string }).dueno !== uid) return json({ error: "No encontrado." }, 404);
+  if (!v || (!esAdmin(yo) && (v.canales as unknown as { dueno: string }).dueno !== yo.id)) return json({ error: "No encontrado." }, 404);
   const { error } = accion === "aprobar"
     ? await db.from("videos").update({ estado: "publicado" }).eq("id", id)
     : await db.from("videos").delete().eq("id", id);
@@ -194,12 +207,12 @@ Deno.serve(async (req) => {
   try {
     const accion = new URL(req.url).searchParams.get("a") ?? "lista";
     if (accion === "lista") return await lista(req);
-    const yo = await creador(req);
-    if (!yo) return json({ error: "Solo el creador puede hacer esto." }, 403);
+    const yo = await usuario(req);
+    if (!yo) return json({ error: "Primero entra con tu cuenta." }, 401);
     if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
-    if (accion === "preparar") return await preparar(req);
-    if (accion === "subir") return await subir(req, yo.id);
-    if (accion === "aprobar" || accion === "borrar") return await cambiar(req, yo.id, accion);
+    if (accion === "preparar") return await preparar(req, yo);
+    if (accion === "subir") return await subir(req, yo);
+    if (accion === "aprobar" || accion === "borrar") return await cambiar(req, yo, accion);
     return json({ error: "Acción desconocida." }, 400);
   } catch (e) {
     console.error(e);
