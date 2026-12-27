@@ -110,13 +110,24 @@ async function lista(req: Request) {
   if (error) throw error;
   return json(await Promise.all(data.map(async (v) => ({
     id: v.id, title: v.titulo, desc: v.descripcion ?? "", cat: v.categoria, short: v.es_short,
-    dur: Number(v.duracion) || 0, at: Date.parse(v.creado), channel: v.canales.nombre,
+    dur: Number(v.duracion) || 0, views: Number(v.vistas) || 0, at: Date.parse(v.creado), channel: v.canales.nombre,
     url: await enlace(v.archivo), thumb: await enlace(v.miniatura),
     mio: !!yo && v.canales.dueno === yo.id,
     borrable: !!yo && (admin || v.canales.dueno === yo.id),
     aprobable: admin && v.estado === "revision",
     ...(admin || (yo && v.canales.dueno === yo.id) ? { estado: v.estado, motivo: v.motivo } : {}),
   }))));
+}
+
+// ===== CONTAR REPRODUCCIÓN (una por persona, por video y por día) =====
+async function visto(req: Request) {
+  const { id } = await req.json().catch(() => ({}));
+  if (!/^[0-9a-f-]{36}$/.test(String(id))) return json({ error: "Video no válido." }, 400);
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "";
+  const persona = createHash("sha256").update(ip + (req.headers.get("user-agent") ?? "")).digest("hex");
+  const { error } = await db.rpc("contar_video", { v: id, p: persona });
+  if (error) throw error;
+  return json({ ok: true });
 }
 
 // ===== SUBIR VIDEO =====
@@ -208,6 +219,7 @@ Deno.serve(async (req) => {
   try {
     const accion = new URL(req.url).searchParams.get("a") ?? "lista";
     if (accion === "lista") return await lista(req);
+    if (accion === "visto" && req.method === "POST") return await visto(req);
     const yo = await usuario(req);
     if (!yo) return json({ error: "Primero entra con tu cuenta." }, 401);
     if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);

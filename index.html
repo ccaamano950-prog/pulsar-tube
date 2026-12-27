@@ -128,6 +128,7 @@ header{display:grid;grid-template-columns:auto 1fr auto}
  <select id="cat" aria-label="Categoría"><option>Música</option><option>Juegos</option><option>Deportes</option><option>Noticias</option><option>Películas</option><option>Comedia</option><option>Educación</option><option>Tecnología</option><option>Cocina</option><option>Viajes</option><option>Belleza</option><option>Autos</option><option>Mascotas</option><option>Infantil</option><option>Podcasts</option><option selected>Otros</option></select>
  <label><input type="checkbox" id="short" style="width:auto"> Es un Short (video vertical)</label>
  <label><input type="checkbox" id="rights" style="width:auto" required> Declaro que tengo los derechos de este video</label>
+ <small>Si se publica, también se mostrará en Pulsar TV.</small>
  <small>MP4 o WebM, máximo 500 MB. Se revisan las imágenes antes de publicar.</small>
  <div class="row"><button class="p" id="send">Publicar</button><button type="button" id="cancel">Cancelar</button></div>
 </form>
@@ -184,14 +185,14 @@ const el=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textCo
 const list=()=>videos.length?videos:demos;
 
 function count(a,id){return a.filter(x=>x.video===id).length}
-function info(v){return v.demo?"Demostración":count(views,v.id)+" vistas · "+"👍 "+count(likes,v.id)+" · 👎 "+count(votes.filter(x=>x.down),v.id)+" · "+count(comments,v.id)+(count(comments,v.id)===1?" comentario":" comentarios")}
+function info(v){return v.demo?"Demostración":views_(v)+" · "+"👍 "+count(likes,v.id)+" · 👎 "+count(votes.filter(x=>x.down),v.id)+" · "+count(comments,v.id)+(count(comments,v.id)===1?" comentario":" comentarios")}
 function renderMetrics(){
  $("metrics").hidden=tab!=="mine";
  if(tab!=="mine")return;
  const own=videos.filter(v=>v.by===me()),ids=own.map(v=>v.id),names=mychan?[mychan]:[];
  const total=a=>a.filter(x=>ids.includes(x.video)).length;
  const tiles=el("div");tiles.className="stats";
- for(const [label,n] of [["Suscriptores",followers.filter(f=>names.includes(f.channel)).length],["Vistas",total(views)],["👍 Me gusta",total(likes)],["👎 No me gusta",total(votes.filter(x=>x.down))],["Comentarios",total(comments)],["Videos",own.length]]){
+ for(const [label,n] of [["Suscriptores",followers.filter(f=>names.includes(f.channel)).length],["Vistas",own.reduce((n,v)=>n+(v.views||0),0)],["👍 Me gusta",total(likes)],["👎 No me gusta",total(votes.filter(x=>x.down))],["Comentarios",total(comments)],["Videos",own.length]]){
   const t=el("div");t.className="box";t.append(el("b",n),el("small",label));tiles.append(t);
  }
  $("metrics").replaceChildren(el("h2",names.join(", ")||"Mi canal"),tiles,el("small",own.length?"Toca un video para abrirlo.":"Sube tu primer video para ver las métricas de tu canal."));
@@ -206,7 +207,7 @@ function ago(t){
  return "hace un momento";
 }
 function clock(sec){const t=Math.round(sec),h=Math.floor(t/3600),m=Math.floor(t/60)%60,x=String(t%60).padStart(2,"0");return h?h+":"+String(m).padStart(2,"0")+":"+x:m+":"+x}
-const views_=v=>count(views,v.id)+(count(views,v.id)===1?" vista":" vistas");
+const views_=v=>(v.views||0)+((v.views||0)===1?" vista":" vistas");
 // ===== SUSCRIPCIONES Y CANAL =====
 function follow(c){
  const was=subs.includes(c);
@@ -290,7 +291,7 @@ function play(v){
  history=[v.id,...history.filter(x=>x!==v.id)].slice(0,50);persist();
  $("del").hidden=!v.borrable;$("del").textContent="Eliminar";
  $("approve").hidden=!v.aprobable;
- const m=el("video");m.src=v.url;m.controls=true;m.loop=!!v.short;m.style.objectFit="contain";m.playsInline=true;$("screen").replaceChildren(m);m.play().catch(()=>{}); renderSave();renderStats();renderComments();$("watch").scrollIntoView({behavior:"smooth"});
+ const m=el("video");m.src=v.url;m.controls=true;m.loop=!!v.short;m.style.objectFit="contain";m.playsInline=true;$("screen").replaceChildren(m);if(!v.demo)m.addEventListener("playing",()=>api("visto",JSON.stringify({id:v.id})).catch(()=>{}),{once:true});m.play().catch(()=>{}); renderSave();renderStats();renderComments();$("watch").scrollIntoView({behavior:"smooth"});
 }
 function close(){current=null;cancelAnimationFrame(raf);$("screen").replaceChildren();$("watch").hidden=true}
 function renderSave(){const on=current&&saved.includes(current.id);$("save").setAttribute("aria-pressed",!!on);$("save").textContent=on?"Guardado":"Guardar"}
