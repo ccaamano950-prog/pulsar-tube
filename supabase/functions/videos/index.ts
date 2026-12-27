@@ -112,6 +112,7 @@ async function lista(req: Request) {
     id: v.id, title: v.titulo, desc: v.descripcion ?? "", cat: v.categoria, short: v.es_short,
     dur: Number(v.duracion) || 0, at: Date.parse(v.creado), channel: v.canales.nombre,
     url: await enlace(v.archivo), thumb: await enlace(v.miniatura),
+    place: [v.ciudad, v.pais].filter(Boolean).join(", "),
     mio: !!yo && v.canales.dueno === yo.id,
     borrable: !!yo && (admin || v.canales.dueno === yo.id),
     aprobable: admin && v.estado === "revision",
@@ -177,6 +178,7 @@ async function subir(req: Request, yo: Usuario) {
       descripcion: String(f.get("descripcion") ?? "").slice(0, 500),
       categoria: String(f.get("categoria") ?? "Otros").slice(0, 30),
       es_short: f.get("short") === "true",
+      pais: String(f.get("pais") ?? "").trim().slice(0, 60), ciudad: String(f.get("ciudad") ?? "").trim().slice(0, 60),
       duracion: Number(f.get("duracion")) || 0,
     });
     if (error) throw error;
