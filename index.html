@@ -378,6 +378,7 @@ function frames(url){return new Promise(res=>{
 const URL_SB="https://kecbiwiuamgicpzsnizl.supabase.co",KEY_SB="sb_publishable_PT9wprAXdWwJNmiT4bg2nA_bqxmI-Ro";
 const sb=window.supabase?.createClient(URL_SB,KEY_SB);
 let session=null,mychan=null;
+const PRIMERO="Cesar caamaño"; // canal del dueño: siempre aparece en primer lugar
 async function api(accion,body){
  const headers={apikey:KEY_SB};
  if(session)headers.Authorization="Bearer "+session.access_token;
@@ -389,7 +390,7 @@ async function api(accion,body){
 }
 async function load(){
  try{
-  videos=(await api("lista")).map(v=>({...v,by:v.mio?me():""}));renderGrid();
+  videos=(await api("lista")).map(v=>({...v,by:v.mio?me():""})).sort((a,b)=>(b.channel===PRIMERO)-(a.channel===PRIMERO));renderGrid();
   const v=videos.find(x=>x.id===fromLink);if(v){fromLink="";play(v)}
  }catch(e){say("No se pudieron cargar los videos.")}
 }
