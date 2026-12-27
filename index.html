@@ -126,10 +126,9 @@ header{display:grid;grid-template-columns:auto 1fr auto}
  <small>El país y la ciudad son privados: no se muestran a quienes ven el video.</small>
  <input id="desc" placeholder="Descripción (opcional)" maxlength="500" aria-label="Descripción">
  <select id="cat" aria-label="Categoría"><option>Música</option><option>Juegos</option><option>Deportes</option><option>Noticias</option><option>Películas</option><option>Comedia</option><option>Educación</option><option>Tecnología</option><option>Cocina</option><option>Viajes</option><option>Belleza</option><option>Autos</option><option>Mascotas</option><option>Infantil</option><option>Podcasts</option><option selected>Otros</option></select>
- <label><input type="checkbox" id="short" style="width:auto"> Es un Short (video vertical)</label>
  <label><input type="checkbox" id="rights" style="width:auto" required> Declaro que tengo los derechos de este video</label>
  <small>Si se publica, también se mostrará en Pulsar TV.</small>
- <small>MP4 o WebM, máximo 500 MB. Se revisan las imágenes antes de publicar.</small>
+ <small>MP4 o WebM, máximo 500 MB y 3 horas. Si dura menos de 1 minuto se publica como Short. Se revisan las imágenes antes de publicar.</small>
  <div class="row"><button class="p" id="send">Publicar</button><button type="button" id="cancel">Cancelar</button></div>
 </form>
 <!-- ===== CAMPAÑAS PUBLICITARIAS ===== -->
@@ -480,7 +479,8 @@ $("up").onsubmit=async e=>{
  const local=URL.createObjectURL(f);
  try{
   lastDur=0;const shots=await frames(local),form=new FormData();
-  for(const [k,v] of Object.entries({titulo:title,pais:$("vpais").value.trim(),ciudad:$("vciudad").value.trim(),descripcion:$("desc").value.trim(),categoria:$("cat").value,short:$("short").checked,duracion:lastDur,derechos:$("rights").checked?"si":"no"}))form.append(k,v);
+  if(lastDur>10800)throw new Error("el video dura más de 3 horas.");
+  for(const [k,v] of Object.entries({titulo:title,pais:$("vpais").value.trim(),ciudad:$("vciudad").value.trim(),descripcion:$("desc").value.trim(),categoria:$("cat").value,duracion:lastDur,derechos:$("rights").checked?"si":"no"}))form.append(k,v);
   if(shots.length)form.append("miniatura",shots[Math.floor(shots.length/2)],"mini.jpg");
   shots.forEach((b,n)=>form.append("cuadro",b,n+".jpg"));
   // El video va directo a Backblaze; Supabase solo guarda sus datos
