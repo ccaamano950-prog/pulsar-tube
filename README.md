@@ -18,3 +18,14 @@ Nunca escribas las claves secretas en el código.
 ## Lo que todavía falta
 - La música no se revisa (solo las imágenes).
 - Comentarios, reacciones, suscripciones, historial y guardados no se guardan todavía.
+
+## Estado al 27-12-2026 (guardado)
+
+Funciona: subida a Backblaze, revisión de derechos, canales, publicidad por día, país y ciudad privados, contador de reproducciones, Shorts (menos de 1 minuto) y videos de hasta 3 horas, canal del dueño primero.
+
+Falta probar o hacer:
+- Campañas de publicidad y pago con tarjeta (falta `MP_ACCESS_TOKEN`).
+- Registro de otra persona y aprobación de sus videos (activar registros en Supabase).
+- Confirmar la "URL del sitio" en Supabase.
+- Ideas pendientes: botón de WhatsApp y sección Tendencias.
+- Límite actual de peso: 500 MB.
