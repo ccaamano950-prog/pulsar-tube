@@ -123,6 +123,7 @@ header{display:grid;grid-template-columns:auto 1fr auto}
  <input id="title" placeholder="Nombre del video" maxlength="100" required aria-label="Nombre del video">
  <input id="vpais" placeholder="País" maxlength="60" required aria-label="País del video">
  <input id="vciudad" placeholder="Ciudad" maxlength="60" required aria-label="Ciudad del video">
+ <small>El país y la ciudad son privados: no se muestran a quienes ven el video.</small>
  <input id="desc" placeholder="Descripción (opcional)" maxlength="500" aria-label="Descripción">
  <select id="cat" aria-label="Categoría"><option>Música</option><option>Juegos</option><option>Deportes</option><option>Noticias</option><option>Películas</option><option>Comedia</option><option>Educación</option><option>Tecnología</option><option>Cocina</option><option>Viajes</option><option>Belleza</option><option>Autos</option><option>Mascotas</option><option>Infantil</option><option>Podcasts</option><option selected>Otros</option></select>
  <label><input type="checkbox" id="short" style="width:auto"> Es un Short (video vertical)</label>
@@ -250,7 +251,7 @@ function renderGrid(){
   if(v.thumb){const i=el("img");i.src=v.thumb;i.alt="";th.append(i)}
   if(v.dur){const d=el("span",clock(v.dur));d.className="dur";th.append(d)}
   const meta=el("span"),text=el("span");meta.className="meta";
-  text.append(el("strong",v.title),el("small",v.demo?"Video de ejemplo":v.channel+(v.place?" · "+v.place:"")+" · "+views_(v)+" · "+ago(v.at)));
+  text.append(el("strong",v.title),el("small",v.demo?"Video de ejemplo":v.channel+" · "+views_(v)+" · "+ago(v.at)));
   if(v.cat&&!v.short){const g=el("span",v.cat);g.className="tag";th.append(g)}
   if(v.estado==="revision")text.append(el("small","⏳ En revisión: "+(v.motivo||"")));
   if(tab==="mine")text.append(el("small",info(v)));
@@ -285,7 +286,7 @@ function renderStats(){
 // ===== REPRODUCTOR =====
 function play(v){
  current=v;cancelAnimationFrame(raf);
- size("");$("link").hidden=true;$("watch").hidden=false;$("wt").textContent=v.title;$("wc").textContent=v.channel;$("wd").textContent=[v.place,v.desc].filter(Boolean).join(" · ");
+ size("");$("link").hidden=true;$("watch").hidden=false;$("wt").textContent=v.title;$("wc").textContent=v.channel;$("wd").textContent=v.desc||"";
  history=[v.id,...history.filter(x=>x!==v.id)].slice(0,50);persist();
  $("del").hidden=!v.borrable;$("del").textContent="Eliminar";
  $("approve").hidden=!v.aprobable;

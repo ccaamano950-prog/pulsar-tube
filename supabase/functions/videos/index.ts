@@ -112,7 +112,6 @@ async function lista(req: Request) {
     id: v.id, title: v.titulo, desc: v.descripcion ?? "", cat: v.categoria, short: v.es_short,
     dur: Number(v.duracion) || 0, at: Date.parse(v.creado), channel: v.canales.nombre,
     url: await enlace(v.archivo), thumb: await enlace(v.miniatura),
-    place: [v.ciudad, v.pais].filter(Boolean).join(", "),
     mio: !!yo && v.canales.dueno === yo.id,
     borrable: !!yo && (admin || v.canales.dueno === yo.id),
     aprobable: admin && v.estado === "revision",
